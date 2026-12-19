@@ -19,13 +19,13 @@ export function NewItemPage() {
 
   return (
     <div className="space-y-6">
-      <section className="rounded-[2rem] bg-white/80 px-8 py-8 shadow-panel backdrop-blur">
+      <section className="rounded-[2rem] bg-white/80 px-5 py-6 shadow-panel sm:px-8 sm:py-8 backdrop-blur">
         <p className="text-xs font-semibold uppercase tracking-[0.28em] text-amber-500">
           Item Intake
         </p>
-        <h2 className="mt-3 text-3xl font-bold text-slate-950">Add a new item draft</h2>
+        <h2 className="mt-3 text-2xl font-bold text-slate-950 sm:text-3xl">Add a new item draft</h2>
         <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
-          Capture the inventory facts once so pricing, listing generation, and marketplace tracking all have a reliable starting point later.
+          Only a title and condition are needed. Save the draft, then add photos on the next screen. Fill in the rest whenever you like.
         </p>
       </section>
 
@@ -33,7 +33,7 @@ export function NewItemPage() {
         <CardHeader>
           <CardTitle>Item details</CardTitle>
           <CardDescription>
-            Start with the structured resale details you already know today.
+            Quick entry: you can come back and fill in the rest.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">

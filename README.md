@@ -24,6 +24,8 @@ Options (environment variables, set before running):
 | `DemoData__Enabled=true` | Adds a couple of sample items to an empty database. |
 | `ConnectionStrings__DefaultConnection` | Different SQLite file, e.g. `Data Source=/path/to/flipflow.db`. Relative paths are resolved from the API project folder. |
 
+Using it from your phone: see [docs/phone-setup.md](docs/phone-setup.md) (network address, passcode, Windows firewall).
+
 Development with hot reload (two terminals):
 
 ```bash

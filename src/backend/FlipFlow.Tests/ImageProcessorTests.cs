@@ -67,6 +67,17 @@ public sealed class ImageProcessorTests
     }
 
     [Fact]
+    public async Task A_valid_image_in_an_unsupported_format_is_rejected()
+    {
+        using var image = new Image<SixLabors.ImageSharp.PixelFormats.Rgba32>(10, 10);
+        using var gif = new MemoryStream();
+        image.Save(gif, new SixLabors.ImageSharp.Formats.Gif.GifEncoder());
+        gif.Position = 0;
+
+        await Assert.ThrowsAsync<ValidationException>(() => _processor.ProcessAsync(gif));
+    }
+
+    [Fact]
     public async Task A_truncated_image_is_rejected_cleanly()
     {
         using var full = TestImages.Png(200, 200);

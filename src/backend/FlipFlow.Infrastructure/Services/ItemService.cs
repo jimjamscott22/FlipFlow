@@ -239,11 +239,11 @@ public sealed class ItemService(
     private static void Apply(Item item, SaveItemRequestDto request)
     {
         item.Title = request.Title.Trim();
-        item.Brand = request.Brand.Trim();
-        item.Model = request.Model.Trim();
-        item.Category = request.Category.Trim();
+        item.Brand = (request.Brand ?? string.Empty).Trim();
+        item.Model = (request.Model ?? string.Empty).Trim();
+        item.Category = (request.Category ?? string.Empty).Trim();
         item.Condition = request.Condition;
-        item.Description = request.Description.Trim();
+        item.Description = (request.Description ?? string.Empty).Trim();
         item.AskingPrice = decimal.Round(request.AskingPrice, 2, MidpointRounding.AwayFromZero);
         item.Status = request.Status;
     }

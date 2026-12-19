@@ -7,24 +7,22 @@ public sealed class SaveItemRequestDtoValidator : AbstractValidator<SaveItemRequ
 {
     public SaveItemRequestDtoValidator()
     {
+        // Fast entry: only the title (and a condition, which always has a value) is required.
+        // Everything else may be filled in later, or by the AI draft in M4.
         RuleFor(x => x.Title)
             .NotEmpty()
             .MaximumLength(150);
 
         RuleFor(x => x.Brand)
-            .NotEmpty()
             .MaximumLength(100);
 
         RuleFor(x => x.Model)
-            .NotEmpty()
             .MaximumLength(100);
 
         RuleFor(x => x.Category)
-            .NotEmpty()
             .MaximumLength(100);
 
         RuleFor(x => x.Description)
-            .NotEmpty()
             .MaximumLength(4000);
 
         RuleFor(x => x.AskingPrice)

@@ -15,6 +15,17 @@ public sealed class ImageSharpImageProcessor : IImageProcessor
     public const int DisplayMaxEdge = 2048;
     public const int ModelMaxEdge = 1024;
 
+    // Only the three formats we accept are registered. Every other decoder (GIF, TIFF, BMP, ...) is
+    // unreachable, which keeps the attack surface small. Pinned to ImageSharp 3.1.x on purpose:
+    // 3.2 and later need a paid licence key to build in Release.
+    private static readonly DecoderOptions Options = new()
+    {
+        Configuration = new Configuration(
+            new JpegConfigurationModule(),
+            new PngConfigurationModule(),
+            new WebpConfigurationModule())
+    };
+
     // Guards against decompression bombs: a tiny file can declare an enormous canvas.
     private const long MaxPixels = 120_000_000;
 
@@ -28,7 +39,7 @@ public sealed class ImageSharpImageProcessor : IImageProcessor
         IImageFormat? format;
         try
         {
-            format = await Image.DetectFormatAsync(buffer, cancellationToken);
+            format = await Image.DetectFormatAsync(Options, buffer, cancellationToken);
         }
         catch (UnknownImageFormatException)
         {
@@ -44,7 +55,7 @@ public sealed class ImageSharpImageProcessor : IImageProcessor
         ImageInfo info;
         try
         {
-            info = await Image.IdentifyAsync(buffer, cancellationToken);
+            info = await Image.IdentifyAsync(Options, buffer, cancellationToken);
         }
         catch (Exception exception) when (exception is InvalidImageContentException or UnknownImageFormatException or NotSupportedException)
         {
@@ -59,7 +70,7 @@ public sealed class ImageSharpImageProcessor : IImageProcessor
         buffer.Position = 0;
         try
         {
-            using var image = await Image.LoadAsync(buffer, cancellationToken);
+            using var image = await Image.LoadAsync(Options, buffer, cancellationToken);
 
             image.Mutate(x => x.AutoOrient());
 

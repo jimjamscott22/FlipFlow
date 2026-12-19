@@ -18,11 +18,11 @@ import {
 
 const schema = z.object({
   title: z.string().trim().min(1, "Title is required.").max(150, "Keep the title under 150 characters."),
-  brand: z.string().trim().min(1, "Brand is required.").max(100, "Keep the brand under 100 characters."),
-  model: z.string().trim().min(1, "Model is required.").max(100, "Keep the model under 100 characters."),
-  category: z.string().trim().min(1, "Category is required.").max(100, "Keep the category under 100 characters."),
+  brand: z.string().trim().max(100, "Keep the brand under 100 characters."),
+  model: z.string().trim().max(100, "Keep the model under 100 characters."),
+  category: z.string().trim().max(100, "Keep the category under 100 characters."),
   condition: z.enum(itemConditions),
-  description: z.string().trim().min(1, "Description is required.").max(4000, "Keep the description under 4000 characters."),
+  description: z.string().trim().max(4000, "Keep the description under 4000 characters."),
   askingPrice: z.coerce.number().min(0, "Price must be zero or more."),
   status: z.enum(itemStatuses),
 });
@@ -33,7 +33,7 @@ const defaultValues: FormValues = {
   title: "",
   brand: "",
   model: "",
-  category: "Electronics",
+  category: "",
   condition: "Good",
   description: "",
   askingPrice: 0,
@@ -79,24 +79,24 @@ export function ItemEditorForm({
       })}
     >
       <div className="grid gap-5 md:grid-cols-2">
-        <Field error={form.formState.errors.title?.message} htmlFor="title" label="Title">
-          <Input id="title" placeholder="MacBook Air M2 13-inch" {...form.register("title")} />
+        <Field error={form.formState.errors.title?.message} htmlFor="title" label="Title (required)">
+          <Input id="title" autoComplete="off" className="h-12 text-base" placeholder="MacBook Air M2 13-inch" {...form.register("title")} />
         </Field>
 
         <Field error={form.formState.errors.category?.message} htmlFor="category" label="Category">
-          <Input id="category" placeholder="Electronics" {...form.register("category")} />
+          <Input id="category" className="h-12 text-base" placeholder="Electronics" {...form.register("category")} />
         </Field>
 
         <Field error={form.formState.errors.brand?.message} htmlFor="brand" label="Brand">
-          <Input id="brand" placeholder="Apple" {...form.register("brand")} />
+          <Input id="brand" className="h-12 text-base" placeholder="Apple" {...form.register("brand")} />
         </Field>
 
         <Field error={form.formState.errors.model?.message} htmlFor="model" label="Model">
-          <Input id="model" placeholder="A2681" {...form.register("model")} />
+          <Input id="model" className="h-12 text-base" placeholder="A2681" {...form.register("model")} />
         </Field>
 
         <Field error={form.formState.errors.condition?.message} htmlFor="condition" label="Condition">
-          <Select id="condition" {...form.register("condition")}>
+          <Select id="condition" className="h-12 text-base" {...form.register("condition")}>
             {itemConditions.map((condition) => (
               <option key={condition} value={condition}>
                 {itemConditionLabels[condition]}
@@ -106,7 +106,7 @@ export function ItemEditorForm({
         </Field>
 
         <Field error={form.formState.errors.status?.message} htmlFor="status" label="Status">
-          <Select id="status" {...form.register("status")}>
+          <Select id="status" className="h-12 text-base" {...form.register("status")}>
             {itemStatuses.map((status) => (
               <option key={status} value={status}>
                 {itemStatusLabels[status]}
@@ -118,6 +118,7 @@ export function ItemEditorForm({
         <Field error={form.formState.errors.askingPrice?.message} htmlFor="askingPrice" label="Asking price">
           <Input
             id="askingPrice"
+            className="h-12 text-base"
             inputMode="decimal"
             step="0.01"
             type="number"
@@ -139,7 +140,7 @@ export function ItemEditorForm({
       </Field>
 
       <div className="flex justify-end">
-        <Button disabled={isSubmitting} type="submit">
+        <Button className="h-12 w-full text-base sm:w-auto" disabled={isSubmitting} type="submit">
           {isSubmitting ? "Saving..." : submitLabel}
         </Button>
       </div>
@@ -159,7 +160,7 @@ function Field({ children, error, htmlFor, label }: FieldProps) {
     <div className="space-y-2">
       <Label htmlFor={htmlFor}>{label}</Label>
       {children}
-      <p className="min-h-5 text-sm text-red-600">{error ?? ""}</p>
+      <p className="min-h-5 text-sm text-red-600" role="alert">{error ?? ""}</p>
     </div>
   );
 }

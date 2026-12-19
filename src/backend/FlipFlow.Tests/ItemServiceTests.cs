@@ -173,6 +173,15 @@ public sealed class ItemServiceTests : IClassFixture<SqliteDbFixture>
     }
 
     [Fact]
+    public void A_title_alone_is_a_valid_draft_but_a_blank_title_is_not()
+    {
+        var validator = new FlipFlow.Application.Validators.Items.SaveItemRequestDtoValidator();
+
+        Assert.True(validator.Validate(new SaveItemRequestDto { Title = "Quick draft" }).IsValid);
+        Assert.False(validator.Validate(new SaveItemRequestDto { Title = "  " }).IsValid);
+    }
+
+    [Fact]
     public async Task Reading_a_missing_item_throws_not_found()
     {
         await Assert.ThrowsAsync<KeyNotFoundException>(() => CreateService().GetItemAsync(Guid.NewGuid()));

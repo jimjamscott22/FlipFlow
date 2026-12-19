@@ -12,6 +12,7 @@ namespace FlipFlow.Infrastructure.Services;
 public sealed class ItemService(
     AppDbContext dbContext,
     IFileStorageService fileStorageService,
+    IImageProcessor imageProcessor,
     ILogger<ItemService> logger) : IItemService
 {
     public async Task<IReadOnlyList<ItemSummaryDto>> GetItemsAsync(CancellationToken cancellationToken = default)
@@ -60,21 +61,14 @@ public sealed class ItemService(
     public async Task DeleteItemAsync(Guid itemId, CancellationToken cancellationToken = default)
     {
         var item = await GetItemEntityAsync(itemId, cancellationToken);
-        var photoPaths = item.Photos.Select(x => x.RelativePath).ToList();
+        var photoPaths = item.Photos.SelectMany(PhotoFiles).ToList();
 
         dbContext.Items.Remove(item);
         await dbContext.SaveChangesAsync(cancellationToken);
 
         foreach (var photoPath in photoPaths)
         {
-            try
-            {
-                await fileStorageService.DeleteFileAsync(photoPath, cancellationToken);
-            }
-            catch (Exception exception)
-            {
-                logger.LogWarning(exception, "Unable to delete stored item photo {PhotoPath}", photoPath);
-            }
+            await TryDeleteAsync(photoPath, cancellationToken);
         }
     }
 
@@ -94,18 +88,41 @@ public sealed class ItemService(
             ]);
         }
 
-        var storedFile = await fileStorageService.SaveFileAsync(fileStream, fileName, contentType, cancellationToken);
+        // Validates by content, fixes orientation, strips metadata, and downsizes. The stored
+        // bytes are always our own JPEG re-encode, never the uploaded file.
+        var processed = await imageProcessor.ProcessAsync(fileStream, cancellationToken);
+
+        StoredFileResult storedDisplay;
+        StoredFileResult storedModel;
+        using (var displayStream = new MemoryStream(processed.Display))
+        {
+            storedDisplay = await fileStorageService.SaveFileAsync(displayStream, "photo.jpg", "image/jpeg", cancellationToken);
+        }
+
+        try
+        {
+            using var modelStream = new MemoryStream(processed.ModelCopy);
+            storedModel = await fileStorageService.SaveFileAsync(modelStream, "photo-model.jpg", "image/jpeg", cancellationToken);
+        }
+        catch
+        {
+            await TryDeleteAsync(storedDisplay.RelativePath, cancellationToken);
+            throw;
+        }
 
         var photo = new ItemPhoto
         {
             ItemId = item.Id,
-            FileName = storedFile.FileName,
-            StoredFileName = storedFile.StoredFileName,
-            RelativePath = storedFile.RelativePath,
-            ContentType = storedFile.ContentType,
-            FileSizeBytes = storedFile.FileSizeBytes,
+            FileName = Path.GetFileName(fileName),
+            StoredFileName = storedDisplay.StoredFileName,
+            RelativePath = storedDisplay.RelativePath,
+            ModelRelativePath = storedModel.RelativePath,
+            ContentType = "image/jpeg",
+            FileSizeBytes = storedDisplay.FileSizeBytes,
+            Width = processed.Width,
+            Height = processed.Height,
             SortOrder = item.Photos.Count == 0 ? 1 : item.Photos.Max(x => x.SortOrder) + 1,
-            IsPrimary = item.Photos.Count == 0
+            IsCover = item.Photos.Count == 0
         };
 
         item.UpdatedAtUtc = DateTimeOffset.UtcNow;
@@ -116,6 +133,98 @@ public sealed class ItemService(
         await dbContext.SaveChangesAsync(cancellationToken);
 
         return MapPhoto(photo);
+    }
+
+    public async Task DeletePhotoAsync(Guid itemId, Guid photoId, CancellationToken cancellationToken = default)
+    {
+        var item = await GetItemEntityAsync(itemId, cancellationToken);
+        var photo = FindPhoto(item, photoId);
+        var files = PhotoFiles(photo).ToList();
+
+        dbContext.ItemPhotos.Remove(photo);
+        item.Photos.Remove(photo);
+
+        // Keep a cover: if the cover was removed, the first remaining photo takes over.
+        if (photo.IsCover)
+        {
+            var next = item.Photos.OrderBy(x => x.SortOrder).FirstOrDefault();
+            if (next is not null)
+            {
+                next.IsCover = true;
+            }
+        }
+
+        item.UpdatedAtUtc = DateTimeOffset.UtcNow;
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        foreach (var file in files)
+        {
+            await TryDeleteAsync(file, cancellationToken);
+        }
+    }
+
+    public async Task<ItemDetailDto> SetCoverPhotoAsync(Guid itemId, Guid photoId, CancellationToken cancellationToken = default)
+    {
+        var item = await GetItemEntityAsync(itemId, cancellationToken);
+        var cover = FindPhoto(item, photoId);
+
+        foreach (var photo in item.Photos)
+        {
+            photo.IsCover = photo.Id == cover.Id;
+        }
+
+        item.UpdatedAtUtc = DateTimeOffset.UtcNow;
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        return MapDetail(item);
+    }
+
+    public async Task<ItemDetailDto> ReorderPhotosAsync(Guid itemId, IReadOnlyList<Guid> photoIds, CancellationToken cancellationToken = default)
+    {
+        var item = await GetItemEntityAsync(itemId, cancellationToken);
+
+        var existing = item.Photos.Select(x => x.Id).ToHashSet();
+        if (photoIds.Count != existing.Count || !existing.SetEquals(photoIds))
+        {
+            throw new ValidationException([
+                new FluentValidation.Results.ValidationFailure("photoIds", "The order must list every photo on the item exactly once.")
+            ]);
+        }
+
+        for (var index = 0; index < photoIds.Count; index++)
+        {
+            item.Photos.First(x => x.Id == photoIds[index]).SortOrder = index + 1;
+        }
+
+        item.UpdatedAtUtc = DateTimeOffset.UtcNow;
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        return MapDetail(item);
+    }
+
+    private static ItemPhoto FindPhoto(Item item, Guid photoId) =>
+        item.Photos.FirstOrDefault(x => x.Id == photoId)
+        ?? throw new KeyNotFoundException($"Photo '{photoId}' was not found on this item.");
+
+    private static IEnumerable<string> PhotoFiles(ItemPhoto photo)
+    {
+        yield return photo.RelativePath;
+        if (!string.IsNullOrEmpty(photo.ModelRelativePath))
+        {
+            yield return photo.ModelRelativePath;
+        }
+    }
+
+    private async Task TryDeleteAsync(string relativePath, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await fileStorageService.DeleteFileAsync(relativePath, cancellationToken);
+        }
+        catch (Exception exception)
+        {
+            logger.LogWarning(exception, "Unable to delete stored file {Path}", relativePath);
+        }
     }
 
     private async Task<Item> GetItemEntityAsync(Guid itemId, CancellationToken cancellationToken)
@@ -142,7 +251,7 @@ public sealed class ItemService(
     private static ItemSummaryDto MapSummary(Item item)
     {
         var orderedPhotos = OrderPhotos(item.Photos);
-        var primaryPhoto = orderedPhotos.FirstOrDefault(x => x.IsPrimary) ?? orderedPhotos.FirstOrDefault();
+        var primaryPhoto = orderedPhotos.FirstOrDefault(x => x.IsCover) ?? orderedPhotos.FirstOrDefault();
 
         return new ItemSummaryDto
         {
@@ -188,7 +297,9 @@ public sealed class ItemService(
             ContentType = photo.ContentType,
             FileSizeBytes = photo.FileSizeBytes,
             SortOrder = photo.SortOrder,
-            IsPrimary = photo.IsPrimary,
+            IsCover = photo.IsCover,
+            Width = photo.Width,
+            Height = photo.Height,
             RelativePath = photo.RelativePath,
             CreatedAtUtc = photo.CreatedAtUtc
         };
@@ -197,7 +308,7 @@ public sealed class ItemService(
     private static List<ItemPhoto> OrderPhotos(IEnumerable<ItemPhoto> photos)
     {
         return photos
-            .OrderByDescending(x => x.IsPrimary)
+            .OrderByDescending(x => x.IsCover)
             .ThenBy(x => x.SortOrder)
             .ThenBy(x => x.CreatedAtUtc)
             .ToList();

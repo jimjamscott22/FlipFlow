@@ -2,6 +2,7 @@ using FlipFlow.Application.Abstractions.Common;
 using FlipFlow.Application.Contracts.Items;
 using FlipFlow.Domain.Entities;
 using FlipFlow.Domain.Enums;
+using FlipFlow.Infrastructure.Files;
 using FlipFlow.Infrastructure.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -15,7 +16,7 @@ public sealed class ItemServiceTests : IClassFixture<SqliteDbFixture>
     public ItemServiceTests(SqliteDbFixture db) => _db = db;
 
     private ItemService CreateService() =>
-        new(_db.CreateContext(), new NoopFileStorage(), NullLogger<ItemService>.Instance);
+        new(_db.CreateContext(), new NoopFileStorage(), new ImageSharpImageProcessor(), NullLogger<ItemService>.Instance);
 
     private static SaveItemRequestDto Request(string title, decimal price = 25.5m) => new()
     {
@@ -72,27 +73,98 @@ public sealed class ItemServiceTests : IClassFixture<SqliteDbFixture>
         Assert.True(ids.IndexOf(older.Id) < ids.IndexOf(newer.Id));
     }
 
+    private async Task<ItemPhotoDto> AddPhoto(Guid itemId)
+    {
+        using var stream = TestImages.Png();
+        return await CreateService().AddPhotoAsync(itemId, stream, "a.png", "image/png");
+    }
+
     [Fact]
-    public async Task Adding_a_photo_inserts_a_row_and_marks_the_first_as_primary()
+    public async Task Adding_a_photo_inserts_a_row_and_marks_the_first_as_cover()
     {
         var created = await CreateService().CreateItemAsync(Request("Photo item"));
 
-        using var stream = new MemoryStream([1, 2, 3]);
-        var first = await CreateService().AddPhotoAsync(created.Id, stream, "a.png", "image/png");
-        using var stream2 = new MemoryStream([4, 5]);
-        var second = await CreateService().AddPhotoAsync(created.Id, stream2, "b.png", "image/png");
+        var first = await AddPhoto(created.Id);
+        var second = await AddPhoto(created.Id);
 
-        Assert.True(first.IsPrimary);
-        Assert.False(second.IsPrimary);
+        Assert.True(first.IsCover);
+        Assert.False(second.IsCover);
+        Assert.Equal((40, 30), (first.Width, first.Height));
+        var stored = await _db.CreateContext().ItemPhotos.SingleAsync(x => x.Id == first.Id);
+        Assert.NotEqual(stored.RelativePath, stored.ModelRelativePath);
         Assert.Equal(2, await _db.CreateContext().ItemPhotos.CountAsync(x => x.ItemId == created.Id));
+    }
+
+    [Fact]
+    public async Task Uploading_a_fake_image_stores_nothing()
+    {
+        var created = await CreateService().CreateItemAsync(Request("Fake photo"));
+        using var fake = new MemoryStream([1, 2, 3]);
+
+        await Assert.ThrowsAsync<FluentValidation.ValidationException>(
+            () => CreateService().AddPhotoAsync(created.Id, fake, "a.jpg", "image/jpeg"));
+
+        Assert.False(await _db.CreateContext().ItemPhotos.AnyAsync(x => x.ItemId == created.Id));
+    }
+
+    [Fact]
+    public async Task Setting_a_cover_moves_the_flag_and_lists_it_first()
+    {
+        var created = await CreateService().CreateItemAsync(Request("Cover item"));
+        await AddPhoto(created.Id);
+        var second = await AddPhoto(created.Id);
+
+        var detail = await CreateService().SetCoverPhotoAsync(created.Id, second.Id);
+
+        Assert.Equal(second.Id, detail.Photos[0].Id);
+        Assert.Single(detail.Photos, x => x.IsCover);
+    }
+
+    [Fact]
+    public async Task Reordering_persists_the_new_order_and_rejects_incomplete_lists()
+    {
+        var created = await CreateService().CreateItemAsync(Request("Order item"));
+        var a = await AddPhoto(created.Id);
+        var b = await AddPhoto(created.Id);
+        var c = await AddPhoto(created.Id);
+
+        await CreateService().ReorderPhotosAsync(created.Id, [c.Id, a.Id, b.Id]);
+
+        var detail = await CreateService().GetItemAsync(created.Id);
+        // a stays first because it is the cover; the rest follow the saved order.
+        Assert.Equal([a.Id, c.Id, b.Id], detail.Photos.Select(x => x.Id));
+        await Assert.ThrowsAsync<FluentValidation.ValidationException>(
+            () => CreateService().ReorderPhotosAsync(created.Id, [a.Id, b.Id]));
+    }
+
+    [Fact]
+    public async Task Deleting_the_cover_promotes_the_next_photo()
+    {
+        var created = await CreateService().CreateItemAsync(Request("Delete cover"));
+        var first = await AddPhoto(created.Id);
+        var second = await AddPhoto(created.Id);
+
+        await CreateService().DeletePhotoAsync(created.Id, first.Id);
+
+        var detail = await CreateService().GetItemAsync(created.Id);
+        var remaining = Assert.Single(detail.Photos);
+        Assert.Equal(second.Id, remaining.Id);
+        Assert.True(remaining.IsCover);
+    }
+
+    [Fact]
+    public async Task Deleting_an_unknown_photo_throws_not_found()
+    {
+        var created = await CreateService().CreateItemAsync(Request("No photo"));
+
+        await Assert.ThrowsAsync<KeyNotFoundException>(() => CreateService().DeletePhotoAsync(created.Id, Guid.NewGuid()));
     }
 
     [Fact]
     public async Task Deleting_an_item_removes_its_photos()
     {
         var created = await CreateService().CreateItemAsync(Request("Delete me"));
-        using var stream = new MemoryStream([1]);
-        await CreateService().AddPhotoAsync(created.Id, stream, "a.png", "image/png");
+        await AddPhoto(created.Id);
 
         await CreateService().DeleteItemAsync(created.Id);
 

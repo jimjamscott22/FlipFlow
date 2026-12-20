@@ -206,7 +206,7 @@ export function PhotoManager({ itemId, photos, maxPhotos = 12 }: PhotoManagerPro
 
       <p className="text-xs text-muted-foreground">
         {photos.length} of {maxPhotos} photos · JPG, PNG or WEBP up to 25 MB. Photos are straightened, shrunk and
-        stripped of location data on the server. The cover photo shows first.
+        stripped of location data on the server. The cover photo always shows first; to change it, use the star.
       </p>
 
       {actionError ? <p className="text-sm text-red-600">{actionError}</p> : null}
@@ -259,7 +259,7 @@ export function PhotoManager({ itemId, photos, maxPhotos = 12 }: PhotoManagerPro
       ) : null}
 
       {photos.length > 0 ? (
-        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-2">
+        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-3 xl:grid-cols-2">
           {photos.map((photo, index) => {
             const imageUrl = getItemPhotoUrl(photo.relativePath);
             const busy = busyPhotoId === photo.id;
@@ -280,8 +280,8 @@ export function PhotoManager({ itemId, photos, maxPhotos = 12 }: PhotoManagerPro
                     </span>
                   ) : null}
                 </div>
-                <div className="flex items-center justify-between gap-1 p-1.5">
-                  <IconButton disabled={busy || index === 0} label="Move earlier" onClick={() => void move(photo, -1)}>
+                <div className="flex flex-wrap items-center justify-center gap-1 p-1.5">
+                  <IconButton disabled={busy || index <= 1 || photo.isCover} label="Move earlier" onClick={() => void move(photo, -1)}>
                     <ArrowLeft className="h-5 w-5" />
                   </IconButton>
                   <IconButton
@@ -297,7 +297,7 @@ export function PhotoManager({ itemId, photos, maxPhotos = 12 }: PhotoManagerPro
                     <Star className="h-5 w-5" />
                   </IconButton>
                   <IconButton
-                    disabled={busy || index === photos.length - 1}
+                    disabled={busy || index === photos.length - 1 || photo.isCover}
                     label="Move later"
                     onClick={() => void move(photo, 1)}
                   >

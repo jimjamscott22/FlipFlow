@@ -12,7 +12,11 @@ public sealed class ItemPhotoDto
 
     public int SortOrder { get; set; }
 
-    public bool IsPrimary { get; set; }
+    public bool IsCover { get; set; }
+
+    public int Width { get; set; }
+
+    public int Height { get; set; }
 
     public string RelativePath { get; set; } = string.Empty;
 

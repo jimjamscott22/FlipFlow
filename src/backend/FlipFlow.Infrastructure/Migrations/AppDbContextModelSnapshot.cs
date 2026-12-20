@@ -92,10 +92,17 @@ namespace FlipFlow.Infrastructure.Migrations
                     b.Property<long>("FileSizeBytes")
                         .HasColumnType("INTEGER");
 
-                    b.Property<bool>("IsPrimary")
+                    b.Property<int>("Height")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("IsCover")
                         .HasColumnType("INTEGER");
 
                     b.Property<Guid>("ItemId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ModelRelativePath")
+                        .IsRequired()
                         .HasColumnType("TEXT");
 
                     b.Property<string>("RelativePath")
@@ -112,6 +119,9 @@ namespace FlipFlow.Infrastructure.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<long>("UpdatedAtUtc")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Width")
                         .HasColumnType("INTEGER");
 
                     b.HasKey("Id");

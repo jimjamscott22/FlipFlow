@@ -32,13 +32,13 @@ export function ItemsPage() {
 
   return (
     <div className="space-y-6">
-      <section className="rounded-[2rem] bg-[linear-gradient(135deg,_rgba(15,23,42,0.98),_rgba(30,41,59,0.94)),radial-gradient(circle_at_top_right,_rgba(245,158,11,0.18),_transparent_30%)] px-8 py-10 text-white">
+      <section className="rounded-[2rem] bg-[linear-gradient(135deg,_rgba(15,23,42,0.98),_rgba(30,41,59,0.94)),radial-gradient(circle_at_top_right,_rgba(245,158,11,0.18),_transparent_30%)] px-5 py-7 text-white sm:px-8 sm:py-10">
         <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-2xl">
             <p className="text-xs font-semibold uppercase tracking-[0.3em] text-amber-300">
               Phase 2
             </p>
-            <h2 className="mt-4 text-4xl font-bold">Inventory takes shape here.</h2>
+            <h2 className="mt-3 text-3xl font-bold sm:mt-4 sm:text-4xl">Inventory takes shape here.</h2>
             <p className="mt-3 text-slate-300">
               Capture your electronics, track condition and pricing, and start building the item library that future listing workflows will depend on.
             </p>

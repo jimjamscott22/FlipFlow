@@ -63,6 +63,7 @@ public sealed class ItemsController(IItemService itemService) : ControllerBase
     }
 
     [HttpPost("{itemId:guid}/photos")]
+    [RequestSizeLimit(30 * 1024 * 1024)]
     [ProducesResponseType(typeof(ItemPhotoDto), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<ItemPhotoDto>> UploadPhoto(
@@ -77,17 +78,10 @@ public sealed class ItemsController(IItemService itemService) : ControllerBase
             ]);
         }
 
-        if (!ItemPhotoUploadRules.AllowedContentTypes.Contains(file.ContentType))
-        {
-            throw new ValidationException([
-                new FluentValidation.Results.ValidationFailure("file", "Only JPG, PNG, and WEBP images are supported.")
-            ]);
-        }
-
         if (file.Length > ItemPhotoUploadRules.MaxFileSizeBytes)
         {
             throw new ValidationException([
-                new FluentValidation.Results.ValidationFailure("file", "Images must be 5 MB or smaller.")
+                new FluentValidation.Results.ValidationFailure("file", "Images must be 25 MB or smaller.")
             ]);
         }
 
@@ -101,5 +95,34 @@ public sealed class ItemsController(IItemService itemService) : ControllerBase
             cancellationToken);
 
         return CreatedAtAction(nameof(GetItem), new { itemId }, photo);
+    }
+
+    [HttpDelete("{itemId:guid}/photos/{photoId:guid}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> DeletePhoto(Guid itemId, Guid photoId, CancellationToken cancellationToken)
+    {
+        await itemService.DeletePhotoAsync(itemId, photoId, cancellationToken);
+
+        return NoContent();
+    }
+
+    [HttpPut("{itemId:guid}/photos/{photoId:guid}/cover")]
+    [ProducesResponseType(typeof(ItemDetailDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<ItemDetailDto>> SetCoverPhoto(Guid itemId, Guid photoId, CancellationToken cancellationToken)
+    {
+        return Ok(await itemService.SetCoverPhotoAsync(itemId, photoId, cancellationToken));
+    }
+
+    [HttpPut("{itemId:guid}/photos/order")]
+    [ProducesResponseType(typeof(ItemDetailDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<ItemDetailDto>> ReorderPhotos(
+        Guid itemId,
+        [FromBody] ReorderPhotosRequestDto request,
+        CancellationToken cancellationToken)
+    {
+        return Ok(await itemService.ReorderPhotosAsync(itemId, request.PhotoIds, cancellationToken));
     }
 }

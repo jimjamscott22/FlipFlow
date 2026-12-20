@@ -24,7 +24,9 @@ export type ItemPhoto = {
   contentType: string;
   fileSizeBytes: number;
   sortOrder: number;
-  isPrimary: boolean;
+  isCover: boolean;
+  width: number;
+  height: number;
   relativePath: string;
   createdAtUtc: string;
 };

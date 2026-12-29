@@ -2,6 +2,8 @@ using FlipFlow.Application.Abstractions.Common;
 using FlipFlow.Application.Abstractions.Content;
 using FlipFlow.Application.Abstractions.Items;
 using FlipFlow.Application.Abstractions.Pricing;
+using FlipFlow.Application.Abstractions.Settings;
+using FlipFlow.Application.Contracts.Settings;
 using FlipFlow.Infrastructure.Data;
 using FlipFlow.Infrastructure.Data.Seed;
 using FlipFlow.Infrastructure.Files;
@@ -22,6 +24,7 @@ public static class DependencyInjection
 
         services.Configure<LocalFileStorageOptions>(configuration.GetSection(LocalFileStorageOptions.SectionName));
         services.Configure<DemoDataOptions>(configuration.GetSection(DemoDataOptions.SectionName));
+        services.Configure<AppSettingsDto>(configuration.GetSection(AppSettingsDto.SectionName));
 
         services.AddDbContext<AppDbContext>(options => options.UseSqlite(connectionString));
 
@@ -31,6 +34,7 @@ public static class DependencyInjection
         services.AddSingleton<IImageProcessor, ImageSharpImageProcessor>();
         services.AddScoped<IListingDraftService, ListingDraftService>();
         services.AddScoped<IListingContentGenerator, TemplateListingContentGenerator>();
+        services.AddScoped<ISettingsService, SettingsService>();
         services.AddScoped<IPricingSuggestionService, RuleBasedPricingSuggestionService>();
         services.AddSingleton<IClock, SystemClock>();
         services.AddScoped<ApplicationDbInitializer>();

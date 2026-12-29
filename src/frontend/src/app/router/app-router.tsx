@@ -6,6 +6,7 @@ import { ItemsPage } from "@/features/items/pages/items-page";
 import { ListingsPage } from "@/features/items/pages/listings-page";
 import { NewItemPage } from "@/features/items/pages/new-item-page";
 import { ItemDetailPage } from "@/features/items/pages/item-detail-page";
+import { SettingsPage } from "@/features/settings/pages/settings-page";
 
 const router = createBrowserRouter([
   {
@@ -21,6 +22,7 @@ const router = createBrowserRouter([
       { path: "/items/new", element: <NewItemPage /> },
       { path: "/items/:itemId", element: <ItemDetailPage /> },
       { path: "/listings", element: <ListingsPage /> },
+      { path: "/settings", element: <SettingsPage /> },
     ],
   },
 ]);

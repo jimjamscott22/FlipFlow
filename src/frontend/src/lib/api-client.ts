@@ -5,8 +5,9 @@ export const PASSCODE_REQUIRED_EVENT = "flipflow:passcode-required";
 
 type ErrorPayload = {
   message?: string;
+  title?: string;
   code?: string;
-  errors?: { error?: string }[];
+  errors?: { error?: string }[] | Record<string, string[]>;
 };
 
 export class ApiError extends Error {
@@ -54,10 +55,9 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}) {
       window.dispatchEvent(new Event(PASSCODE_REQUIRED_EVENT));
     }
 
-    const message =
-      payload?.message ??
-      payload?.errors?.[0]?.error ??
-      "The request could not be completed.";
+    const errors = payload?.errors;
+    const firstError = Array.isArray(errors) ? errors[0]?.error : Object.values(errors ?? {})[0]?.[0];
+    const message = payload?.message ?? firstError ?? payload?.title ?? "The request could not be completed.";
 
     throw new ApiError(message, response.status);
   }

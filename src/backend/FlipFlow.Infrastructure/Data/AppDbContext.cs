@@ -15,6 +15,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
 
     public DbSet<MarketplaceListing> MarketplaceListings => Set<MarketplaceListing>();
 
+    public DbSet<AppSettings> AppSettings => Set<AppSettings>();
+
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
         // SQLite has no native decimal or DateTimeOffset, and the EF provider cannot

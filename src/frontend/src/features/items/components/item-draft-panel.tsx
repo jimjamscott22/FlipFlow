@@ -1,5 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback, useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
@@ -68,11 +69,20 @@ export function ItemDraftPanel({ itemId, active }: { itemId: string; active: boo
       </CardHeader>
       <CardContent className="space-y-4">
         {generate.error ? <p className="text-sm text-red-600" role="alert">{generate.error.message}</p> : null}
+        {draftQuery.isError ? (
+          <div className="space-y-3">
+            <p className="text-sm text-red-600" role="alert">{draftQuery.error.message}</p>
+            <Button disabled={draftQuery.isFetching} onClick={() => void draftQuery.refetch()} variant="outline">
+              Retry
+            </Button>
+          </div>
+        ) : null}
         {draftQuery.data ? (
           <DraftEditor
-            key={draftQuery.data.id}
             draft={draftQuery.data}
             itemId={itemId}
+            canPersist={!draftQuery.isFetching && !draftQuery.isError}
+            generatedDraftId={generate.data?.id}
             isGenerating={generate.isPending}
             onGenerate={() => {
               if (window.confirm("Generate a new draft? It will replace the current draft.")) {
@@ -83,20 +93,13 @@ export function ItemDraftPanel({ itemId, active }: { itemId: string; active: boo
         ) : draftQuery.data === null ? (
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-muted-foreground">No draft yet. Generate one from this item’s details.</p>
-            <Button disabled={generate.isPending || draftQuery.isFetching} onClick={() => generate.mutate()}>
+            <Button disabled={generate.isPending || draftQuery.isFetching || draftQuery.isError} onClick={() => generate.mutate()}>
               {generate.isPending ? "Generating..." : "Generate"}
             </Button>
           </div>
-        ) : draftQuery.isError ? (
-          <div className="space-y-3">
-            <p className="text-sm text-red-600" role="alert">{draftQuery.error.message}</p>
-            <Button disabled={draftQuery.isFetching} onClick={() => void draftQuery.refetch()} variant="outline">
-              Retry
-            </Button>
-          </div>
-        ) : (
+        ) : !draftQuery.isError ? (
           <p className="text-sm text-muted-foreground" role="status">Loading draft...</p>
-        )}
+        ) : null}
       </CardContent>
     </Card>
   );
@@ -105,24 +108,40 @@ export function ItemDraftPanel({ itemId, active }: { itemId: string; active: boo
 type DraftEditorProps = {
   draft: ListingDraft;
   itemId: string;
+  canPersist: boolean;
+  generatedDraftId?: string;
   isGenerating: boolean;
   onGenerate: () => void;
 };
 
-function DraftEditor({ draft, itemId, isGenerating, onGenerate }: DraftEditorProps) {
+function DraftEditor({ draft, itemId, canPersist, generatedDraftId, isGenerating, onGenerate }: DraftEditorProps) {
   const queryClient = useQueryClient();
+  const [reviewedDraft, setReviewedDraft] = useState(draft);
   const form = useForm<DraftFields>({
     resolver: zodResolver(draftSchema),
     defaultValues: draftFormValues(draft),
   });
-  const { errors, isDirty } = form.formState;
+  const { reset, formState: { errors, isDirty } } = form;
+  const draftChanged = draft !== reviewedDraft;
+  const regeneratedHere = draft.id === generatedDraftId && draft.id !== reviewedDraft.id;
+
+  const loadDraft = useCallback((nextDraft: ListingDraft) => {
+    reset(draftFormValues(nextDraft));
+    setReviewedDraft(nextDraft);
+  }, [reset]);
+
+  useEffect(() => {
+    if (draftChanged && (!isDirty || regeneratedHere)) {
+      loadDraft(draft);
+    }
+  }, [draft, draftChanged, isDirty, loadDraft, regeneratedHere]);
 
   const persist = useMutation({
     mutationFn: async ({ content, apply }: { content?: DraftContent; apply: boolean }) => {
       if (content) {
         const saved = await saveListingDraft(itemId, content);
-        queryClient.setQueryData(draftQueryKey(itemId), saved);
-        form.reset(draftFormValues(saved));
+        const cached = queryClient.setQueryData<ListingDraft>(draftQueryKey(itemId), saved);
+        loadDraft(cached ?? saved);
       }
       if (apply) {
         await applyListingDraft(itemId);
@@ -133,8 +152,13 @@ function DraftEditor({ draft, itemId, isGenerating, onGenerate }: DraftEditorPro
     onMutate: () => queryClient.cancelQueries({ queryKey: draftQueryKey(itemId) }),
   });
 
+  const busy = isGenerating || persist.isPending;
+  const canSubmit = canPersist && !draftChanged && !busy;
+
   function submit(apply: boolean) {
     return form.handleSubmit(({ missingInfo, ...values }) => {
+      if (!canSubmit) return;
+
       const content = isDirty
         ? { ...values, missingInfo: missingInfo.split(/\r?\n/).map((line) => line.trim()).filter(Boolean) }
         : undefined;
@@ -142,18 +166,27 @@ function DraftEditor({ draft, itemId, isGenerating, onGenerate }: DraftEditorPro
     });
   }
 
-  const busy = isGenerating || persist.isPending;
-
   return (
     <form className="space-y-5" noValidate onSubmit={submit(false)}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm font-medium text-muted-foreground">
-          {draft.isAiGenerated ? "AI-generated draft" : "Template draft"}
+          {reviewedDraft.isAiGenerated ? "AI-generated draft" : "Template draft"}
         </p>
         <Button disabled={busy} onClick={onGenerate} type="button" variant="outline">
           {isGenerating ? "Generating..." : "Generate again"}
         </Button>
       </div>
+
+      {draftChanged && isDirty && !regeneratedHere ? (
+        <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-3">
+          <p className="text-sm text-amber-900" role="alert">
+            This draft changed in another session. Load the latest draft before saving or applying it.
+          </p>
+          <Button disabled={busy || !canPersist} onClick={() => loadDraft(draft)} type="button" variant="outline">
+            Discard edits and load latest
+          </Button>
+        </div>
+      ) : null}
 
       <fieldset className="space-y-4" disabled={busy}>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -191,17 +224,17 @@ function DraftEditor({ draft, itemId, isGenerating, onGenerate }: DraftEditorPro
       </fieldset>
 
       {persist.error ? <p className="text-sm text-red-600" role="alert">{persist.error.message}</p> : null}
-      {persist.isSuccess && !isDirty ? (
+      {persist.isSuccess && !isDirty && !draftChanged ? (
         <p className="text-sm text-muted-foreground" role="status">
           {persist.data ? "Draft applied to the item." : "Draft saved."}
         </p>
       ) : null}
 
       <div className="flex flex-wrap justify-end gap-3">
-        <Button disabled={busy || !isDirty} type="submit" variant="outline">
+        <Button disabled={!canSubmit || !isDirty} type="submit" variant="outline">
           {persist.isPending && !persist.variables.apply ? "Saving..." : "Save draft"}
         </Button>
-        <Button disabled={busy} onClick={submit(true)} type="button">
+        <Button disabled={!canSubmit} onClick={submit(true)} type="button">
           {persist.isPending && persist.variables.apply ? "Applying..." : "Apply to item"}
         </Button>
       </div>

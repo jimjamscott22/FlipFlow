@@ -101,6 +101,10 @@ Tasks
 - `AppSettings` single-row entity, `ISettingsService`, `GET`/`PUT /api/settings`, and the settings page (LM Studio fields present but the test button is wired in M4).
 - Frontend: "Draft" tab on item detail with editable fields, a "Generate" button, and an "Apply to item" action; clear indication that content is a draft.
 
+The draft API operates on the latest generated draft for an item. Generate creates a new draft and returns it with HTTP 201. GET reads the current draft and PUT replaces its editable content. Apply copies the draft's listing fields onto the item and returns HTTP 204. GET, PUT, and Apply return HTTP 404 when the item has no draft.
+
+Settings load their initial values from the `AppSettings` configuration section. Saving in the app stores the settings in SQLite and takes precedence over those defaults. The photo retention section saves the policy for sold items. Cleanup runs once the retention workflow is implemented.
+
 Tests: draft generate/apply flow; apply never overwrites asking price.
 
 Done when: Generate produces a template draft that can be edited and applied.

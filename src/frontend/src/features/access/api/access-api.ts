@@ -1,5 +1,7 @@
 import { apiRequest } from "@/lib/api-client";
 
+export const accessQueryKey = ["access"] as const;
+
 export type AccessStatus = {
   required: boolean;
   authorized: boolean;

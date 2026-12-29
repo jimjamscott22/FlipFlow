@@ -5,10 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { getAccessStatus, submitPasscode } from "@/features/access/api/access-api";
+import { accessQueryKey, getAccessStatus, submitPasscode } from "@/features/access/api/access-api";
 import { PASSCODE_REQUIRED_EVENT } from "@/lib/api-client";
-
-const accessKey = ["access"] as const;
 
 /**
  * Shows the passcode screen only when the API says a passcode is configured and this
@@ -18,12 +16,12 @@ export function PasscodeGate({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const [passcode, setPasscode] = useState("");
 
-  const status = useQuery({ queryKey: accessKey, queryFn: getAccessStatus, staleTime: 0 });
+  const status = useQuery({ queryKey: accessQueryKey, queryFn: getAccessStatus, staleTime: 0 });
 
   // If the cookie expires or is cleared while the app is open, any API call that gets a
   // "passcode_required" answer re-checks the status and brings the passcode screen back.
   useEffect(() => {
-    const recheck = () => void queryClient.invalidateQueries({ queryKey: accessKey });
+    const recheck = () => void queryClient.invalidateQueries({ queryKey: accessQueryKey });
     window.addEventListener(PASSCODE_REQUIRED_EVENT, recheck);
     return () => window.removeEventListener(PASSCODE_REQUIRED_EVENT, recheck);
   }, [queryClient]);

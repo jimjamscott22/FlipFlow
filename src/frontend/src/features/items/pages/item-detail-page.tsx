@@ -1,11 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Trash2 } from "lucide-react";
+import { useRef, useState, type ReactNode } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { deleteItem, getItem, updateItem } from "@/features/items/api/items-api";
-import { PhotoManager } from "@/features/items/components/photo-manager";
+import { ItemDraftPanel } from "@/features/items/components/item-draft-panel";
 import { ItemEditorForm } from "@/features/items/components/item-editor-form";
+import { PhotoManager } from "@/features/items/components/photo-manager";
 import { itemConditionLabels, itemStatusLabels, type SaveItemPayload } from "@/features/items/types";
 
 export function ItemDetailPage() {
@@ -74,77 +76,142 @@ export function ItemDetailPage() {
         </div>
       </section>
 
-      <div className="grid gap-6 xl:grid-cols-[1.25fr_0.85fr]">
-        <Card className="order-2 xl:order-1">
-          <CardHeader>
-            <CardTitle>Edit item</CardTitle>
-            <CardDescription>
-              Keep the inventory record accurate before you turn it into marketplace content.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {updateMutation.error ? (
-              <p className="text-sm text-red-600">{updateMutation.error.message}</p>
-            ) : null}
-
-            <ItemEditorForm
-              initialValues={{
-                title: item.title,
-                brand: item.brand,
-                model: item.model,
-                category: item.category,
-                condition: item.condition,
-                description: item.description,
-                askingPrice: item.askingPrice,
-                status: item.status,
-              }}
-              isSubmitting={updateMutation.isPending}
-              onSubmit={(values) => updateMutation.mutate(values)}
-              submitLabel="Save changes"
-            />
-          </CardContent>
-        </Card>
-
-        <div className="order-1 space-y-6 xl:order-2">
-          <Card>
+      <ItemDetailTabs key={item.id} itemId={item.id}>
+        <div className="grid gap-6 xl:grid-cols-[1.25fr_0.85fr]">
+          <Card className="order-2 xl:order-1">
             <CardHeader>
-              <CardTitle>Photos</CardTitle>
+              <CardTitle>Edit item</CardTitle>
               <CardDescription>
-                Add several at once from your gallery, or take them one by one with the camera.
+                Keep the inventory record accurate before you turn it into marketplace content.
               </CardDescription>
             </CardHeader>
-            <CardContent>
-              <PhotoManager itemId={item.id} photos={item.photos} />
-            </CardContent>
-          </Card>
-
-          <Card className="border-red-100">
-            <CardHeader>
-              <CardTitle>Delete item</CardTitle>
-              <CardDescription>
-                Remove this item and its stored photo references from your workspace.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              {deleteMutation.error ? (
-                <p className="mb-3 text-sm text-red-600">{deleteMutation.error.message}</p>
+            <CardContent className="space-y-4">
+              {updateMutation.error ? (
+                <p className="text-sm text-red-600">{updateMutation.error.message}</p>
               ) : null}
 
-              <Button
-                disabled={deleteMutation.isPending}
-                onClick={() => {
-                  if (window.confirm("Delete this item? This cannot be undone.")) {
-                    deleteMutation.mutate();
-                  }
+              <ItemEditorForm
+                initialValues={{
+                  title: item.title,
+                  brand: item.brand,
+                  model: item.model,
+                  category: item.category,
+                  condition: item.condition,
+                  description: item.description,
+                  askingPrice: item.askingPrice,
+                  status: item.status,
                 }}
-                variant="outline"
-              >
-                <Trash2 className="mr-2 h-4 w-4" />
-                {deleteMutation.isPending ? "Deleting..." : "Delete item"}
-              </Button>
+                isSubmitting={updateMutation.isPending}
+                onSubmit={(values) => updateMutation.mutate(values)}
+                submitLabel="Save changes"
+              />
+              {item.conditionNotes ? (
+                <div className="space-y-2 border-t border-slate-200 pt-4">
+                  <h4 className="text-sm font-medium">Condition notes</h4>
+                  <p className="whitespace-pre-wrap break-words text-sm text-muted-foreground">{item.conditionNotes}</p>
+                </div>
+              ) : null}
             </CardContent>
           </Card>
+
+          <div className="order-1 space-y-6 xl:order-2">
+            <Card>
+              <CardHeader>
+                <CardTitle>Photos</CardTitle>
+                <CardDescription>
+                  Add several at once from your gallery, or take them one by one with the camera.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <PhotoManager itemId={item.id} photos={item.photos} />
+              </CardContent>
+            </Card>
+
+            <Card className="border-red-100">
+              <CardHeader>
+                <CardTitle>Delete item</CardTitle>
+                <CardDescription>
+                  Remove this item and its stored photo references from your workspace.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                {deleteMutation.error ? (
+                  <p className="mb-3 text-sm text-red-600">{deleteMutation.error.message}</p>
+                ) : null}
+
+                <Button
+                  disabled={deleteMutation.isPending}
+                  onClick={() => {
+                    if (window.confirm("Delete this item? This cannot be undone.")) {
+                      deleteMutation.mutate();
+                    }
+                  }}
+                  variant="outline"
+                >
+                  <Trash2 className="mr-2 h-4 w-4" />
+                  {deleteMutation.isPending ? "Deleting..." : "Delete item"}
+                </Button>
+              </CardContent>
+            </Card>
+          </div>
         </div>
+      </ItemDetailTabs>
+    </div>
+  );
+}
+
+const detailTabs = ["Details", "Draft"] as const;
+type DetailTab = (typeof detailTabs)[number];
+
+function ItemDetailTabs({ itemId, children }: { itemId: string; children: ReactNode }) {
+  const [activeTab, setActiveTab] = useState<DetailTab>("Details");
+  const tabButtons = useRef<Partial<Record<DetailTab, HTMLButtonElement | null>>>({});
+
+  return (
+    <div className="space-y-4">
+      <div aria-label="Item detail" className="inline-flex gap-1 rounded-2xl bg-white/80 p-1 shadow-panel" role="tablist">
+        {detailTabs.map((tab, index) => (
+          <Button
+            key={tab}
+            ref={(button) => { tabButtons.current[tab] = button; }}
+            id={`item-tab-${tab}`}
+            aria-controls={`item-panel-${tab}`}
+            aria-selected={activeTab === tab}
+            onClick={() => setActiveTab(tab)}
+            onKeyDown={(event) => {
+              let nextTab: DetailTab;
+              switch (event.key) {
+                case "ArrowLeft":
+                case "ArrowRight":
+                  nextTab = detailTabs[1 - index];
+                  break;
+                case "Home":
+                  nextTab = "Details";
+                  break;
+                case "End":
+                  nextTab = "Draft";
+                  break;
+                default:
+                  return;
+              }
+              event.preventDefault();
+              setActiveTab(nextTab);
+              tabButtons.current[nextTab]?.focus();
+            }}
+            role="tab"
+            tabIndex={activeTab === tab ? 0 : -1}
+            type="button"
+            variant={activeTab === tab ? "default" : "ghost"}
+          >
+            {tab}
+          </Button>
+        ))}
+      </div>
+      <div id="item-panel-Details" aria-labelledby="item-tab-Details" hidden={activeTab !== "Details"} role="tabpanel" tabIndex={0}>
+        {children}
+      </div>
+      <div id="item-panel-Draft" aria-labelledby="item-tab-Draft" hidden={activeTab !== "Draft"} role="tabpanel" tabIndex={0}>
+        <ItemDraftPanel itemId={itemId} active={activeTab === "Draft"} />
       </div>
     </div>
   );

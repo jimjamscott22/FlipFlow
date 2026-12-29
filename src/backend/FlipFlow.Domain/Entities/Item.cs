@@ -17,6 +17,14 @@ public sealed class Item : AuditableEntity
 
     public string Description { get; set; } = string.Empty;
 
+    public string ConditionNotes { get; set; } = string.Empty;
+
+    public decimal? PurchaseCost { get; set; }
+
+    public decimal? AiEstimateLow { get; set; }
+
+    public decimal? AiEstimateHigh { get; set; }
+
     public decimal AskingPrice { get; set; }
 
     public ItemStatus Status { get; set; } = ItemStatus.Draft;

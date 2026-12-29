@@ -1,4 +1,4 @@
-import { LayoutDashboard, ListChecks, Package2, Plus, PlusSquare } from "lucide-react";
+import { LayoutDashboard, ListChecks, Package2, Plus, PlusSquare, Settings } from "lucide-react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { cn } from "@/lib/utils";
 
@@ -7,6 +7,7 @@ const navigation = [
   { to: "/items", label: "My Items", icon: Package2, end: true },
   { to: "/items/new", label: "New Item", icon: PlusSquare },
   { to: "/listings", label: "Listings", icon: ListChecks },
+  { to: "/settings", label: "Settings", icon: Settings },
 ];
 
 export function AppShell() {
@@ -68,7 +69,7 @@ export function AppShell() {
         aria-label="Primary"
         className="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
       >
-        <ul className="grid grid-cols-4">
+        <ul className="grid grid-cols-5">
           {navigation.map(({ to, label, icon: Icon, end }) => (
             <li key={to}>
               <NavLink

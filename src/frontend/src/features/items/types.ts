@@ -53,11 +53,28 @@ export type ItemDetail = {
   category: string;
   condition: ItemCondition;
   description: string;
+  conditionNotes: string;
   askingPrice: number;
   status: ItemStatus;
   createdAtUtc: string;
   updatedAtUtc: string;
   photos: ItemPhoto[];
+};
+
+export type DraftContent = {
+  title: string;
+  description: string;
+  brand: string;
+  model: string;
+  category: string;
+  conditionNotes: string;
+  missingInfo: string[];
+};
+
+export type ListingDraft = DraftContent & {
+  id: string;
+  isAiGenerated: boolean;
+  generatedAtUtc: string | null;
 };
 
 export type SaveItemPayload = {

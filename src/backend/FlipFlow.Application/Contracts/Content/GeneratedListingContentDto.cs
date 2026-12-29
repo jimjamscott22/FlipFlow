@@ -1,8 +1,6 @@
 namespace FlipFlow.Application.Contracts.Content;
 
-public sealed class GeneratedListingContentDto
+public sealed class GeneratedListingContentDto : DraftContent
 {
-    public string Title { get; set; } = string.Empty;
-
-    public string Description { get; set; } = string.Empty;
+    public bool IsAiGenerated { get; set; }
 }

@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback, useEffect, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -19,18 +20,20 @@ export function SettingsPage() {
     <div className="max-w-4xl space-y-6">
       <h2 className="text-2xl font-bold text-slate-950 sm:text-3xl">Settings</h2>
 
-      {settings.data ? (
-        <SettingsForm settings={settings.data} />
-      ) : settings.isError ? (
+      {settings.isError ? (
         <Card>
           <CardContent className="space-y-3 pt-6">
             <p className="text-sm text-red-600" role="alert">{settings.error.message}</p>
             <Button disabled={settings.isFetching} onClick={() => void settings.refetch()} variant="outline">Retry</Button>
           </CardContent>
         </Card>
-      ) : (
+      ) : null}
+
+      {settings.data ? (
+        <SettingsForm settings={settings.data} canSave={!settings.isFetching && !settings.isError} />
+      ) : !settings.isError ? (
         <p className="text-sm text-muted-foreground" role="status">Loading settings...</p>
-      )}
+      ) : null}
 
       <Card>
         <CardHeader>
@@ -47,9 +50,24 @@ export function SettingsPage() {
   );
 }
 
-function SettingsForm({ settings }: { settings: AppSettings }) {
+function SettingsForm({ settings, canSave }: { settings: AppSettings; canSave: boolean }) {
   const queryClient = useQueryClient();
-  const form = useForm<AppSettings>({ defaultValues: settings });
+  const [loadedSettings, setLoadedSettings] = useState(settings);
+  const form = useForm<AppSettings>({ defaultValues: loadedSettings });
+  const { reset, formState: { isDirty } } = form;
+  const settingsChanged = settings !== loadedSettings;
+
+  const loadSettings = useCallback((nextSettings: AppSettings) => {
+    reset(nextSettings);
+    setLoadedSettings(nextSettings);
+  }, [reset]);
+
+  useEffect(() => {
+    if (settingsChanged && !isDirty) {
+      loadSettings(settings);
+    }
+  }, [isDirty, loadSettings, settings, settingsChanged]);
+
   const [retentionMode, retentionDays] = useWatch({
     control: form.control,
     name: ["photoRetentionMode", "photoRetentionDays"],
@@ -58,16 +76,18 @@ function SettingsForm({ settings }: { settings: AppSettings }) {
     mutationFn: saveSettings,
     onMutate: () => queryClient.cancelQueries({ queryKey: settingsQueryKey }),
     onSuccess: (saved) => {
-      queryClient.setQueryData(settingsQueryKey, saved);
-      form.reset(saved);
+      const cached = queryClient.setQueryData<AppSettings>(settingsQueryKey, saved);
+      loadSettings(cached ?? saved);
     },
   });
 
-  const { isDirty } = form.formState;
+  const canSubmit = canSave && !save.isPending && !settingsChanged && isDirty;
 
   return (
     <form
       onSubmit={form.handleSubmit((values) => {
+        if (!canSubmit) return;
+
         const changingDeletePolicy = values.photoRetentionMode === "Delete" &&
           (settings.photoRetentionMode !== "Delete" || settings.photoRetentionDays !== values.photoRetentionDays);
 
@@ -84,6 +104,17 @@ function SettingsForm({ settings }: { settings: AppSettings }) {
       })}
     >
       <fieldset className="space-y-6" disabled={save.isPending}>
+        {settingsChanged && isDirty ? (
+          <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-3">
+            <p className="text-sm text-amber-900" role="alert">
+              Settings changed in another session. Load the latest settings before saving.
+            </p>
+            <Button disabled={!canSave} onClick={() => loadSettings(settings)} type="button" variant="outline">
+              Discard edits and load latest
+            </Button>
+          </div>
+        ) : null}
+
         <Card>
           <CardHeader>
             <CardTitle>LM Studio</CardTitle>
@@ -200,8 +231,8 @@ function SettingsForm({ settings }: { settings: AppSettings }) {
 
         <div className="flex flex-wrap items-center justify-end gap-3">
           {save.error ? <p className="text-sm text-red-600" role="alert">{save.error.message}</p> : null}
-          {save.isSuccess && !isDirty ? <p className="text-sm text-muted-foreground" role="status">Settings saved.</p> : null}
-          <Button type="submit" disabled={!isDirty || save.isPending}>{save.isPending ? "Saving..." : "Save settings"}</Button>
+          {save.isSuccess && !isDirty && !settingsChanged ? <p className="text-sm text-muted-foreground" role="status">Settings saved.</p> : null}
+          <Button type="submit" disabled={!canSubmit}>{save.isPending ? "Saving..." : "Save settings"}</Button>
         </div>
       </fieldset>
     </form>

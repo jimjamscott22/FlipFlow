@@ -29,7 +29,8 @@ public static class DependencyInjection
         services.AddScoped<IItemService, ItemService>();
         services.AddScoped<IFileStorageService, LocalFileStorageService>();
         services.AddSingleton<IImageProcessor, ImageSharpImageProcessor>();
-        services.AddScoped<IListingContentGenerator, MockListingContentGenerator>();
+        services.AddScoped<IListingDraftService, ListingDraftService>();
+        services.AddScoped<IListingContentGenerator, TemplateListingContentGenerator>();
         services.AddScoped<IPricingSuggestionService, RuleBasedPricingSuggestionService>();
         services.AddSingleton<IClock, SystemClock>();
         services.AddScoped<ApplicationDbInitializer>();

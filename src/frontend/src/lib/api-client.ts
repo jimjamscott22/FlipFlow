@@ -9,6 +9,12 @@ type ErrorPayload = {
   errors?: { error?: string }[];
 };
 
+export class ApiError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+  }
+}
+
 export function resolveApiAssetUrl(path: string | null | undefined) {
   if (!path) {
     return null;
@@ -53,7 +59,7 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}) {
       payload?.errors?.[0]?.error ??
       "The request could not be completed.";
 
-    throw new Error(message);
+    throw new ApiError(message, response.status);
   }
 
   if (response.status === 204) {
